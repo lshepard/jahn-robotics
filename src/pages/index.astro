@@ -2,10 +2,36 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import MediaHero from '../components/shared/MediaHero.astro';
 import { getCurrentYearMedia } from '../lib/media';
+import { getCollection } from 'astro:content';
 
 // Get all media for the hero and photos for the gallery
 const allMedia = getCurrentYearMedia();
 const photos = allMedia.filter(m => m.type === 'photo');
+
+// Teams sort by number, or by an explicit `order` before numbers are assigned.
+const sortKey = (t: { data: { order?: number; number?: number } }) => t.data.order ?? t.data.number ?? 0;
+
+const teams = (await getCollection('teams'))
+  .filter((t) => t.data.season === 'bioglow')
+  .sort((a, b) => sortKey(a) - sortKey(b));
+
+// Tournament schedule, assembled from the team files so it stays true as
+// results come in. A tournament where no team has an `advanced` value yet
+// hasn't happened.
+const tournaments = teams
+  .flatMap((t) => (t.data.tournaments ?? []).map((tn) => ({ ...tn, team: t.data })))
+  .reduce<{ event: string; date: string; venue: string; entries: any[] }[]>((groups, tn) => {
+    const existing = groups.find((g) => g.date === tn.date && g.venue === tn.venue);
+    if (existing) existing.entries.push(tn);
+    else groups.push({ event: tn.event, date: tn.date, venue: tn.venue, entries: [tn] });
+    return groups;
+  }, [])
+  .sort((a, b) => a.date.localeCompare(b.date));
+
+const isUpcoming = (g: { entries: any[] }) => g.entries.every((e) => e.advanced === undefined);
+
+const formatDate = (iso: string) =>
+  new Date(`${iso}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 ---
 
 <BaseLayout title="Home" isHome>
@@ -82,63 +108,62 @@ const photos = allMedia.filter(m => m.type === 'photo');
         <p class="text-white/70 text-sm mt-3">Rules, scoresheets, and judging rubrics for this season</p>
       </div>
 
-      <!-- Key Dates Timeline -->
+      <!-- Tournaments -->
+      {tournaments.length > 0 && (
       <div class="mt-16">
         <div class="text-center mb-10 animate-on-scroll">
-          <h2 class="text-2xl sm:text-3xl font-bold text-white mb-3">Key Dates</h2>
-          <p class="text-white/70">Mark your calendar for the 2026-27 season</p>
+          <h2 class="text-2xl sm:text-3xl font-bold text-white mb-3">Tournaments</h2>
+          <p class="text-white/70">Qualifier results and what's coming up</p>
         </div>
         <div class="space-y-4 animate-on-scroll">
-          <div class="flex items-start gap-4 p-4 bg-orange/20 rounded-xl border-l-4 border-orange">
-            <div class="text-orange font-bold text-lg whitespace-nowrap">Aug 4</div>
-            <div class="text-white/90">
-              <span class="font-semibold">Season Reveal Watch Party</span> — <a href="https://us02web.zoom.us/s/88306793356?pwd=GSrYzk2iY1cpXx53tAqjb4iAlqLjpw.1" target="_blank" rel="noopener noreferrer" class="underline hover:no-underline">Join us on Zoom</a> at 11am!
+          {tournaments.map((group) => (
+            <div class={`flex items-start gap-4 p-4 rounded-xl border-l-4 ${isUpcoming(group) ? 'bg-orange/20 border-orange' : 'bg-white/10 border-electric'}`}>
+              <div class={`font-bold text-lg whitespace-nowrap ${isUpcoming(group) ? 'text-orange' : 'text-electric'}`}>
+                {formatDate(group.date)}
+              </div>
+              <div class="text-white/90">
+                <span class="font-semibold">{group.event}</span> at {group.venue}
+                {isUpcoming(group) && <span class="text-orange font-semibold"> — Upcoming</span>}
+                <ul class="mt-2 space-y-1">
+                  {group.entries.map((entry) => (
+                    <li class="text-sm">
+                      <a
+                        href={`/teams/bioglow/${entry.team.slug}/`}
+                        class="font-semibold underline hover:no-underline"
+                      >
+                        {entry.team.name}
+                      </a>
+                      {entry.team.awards?.map((award) => (
+                        <span class="text-white/80"> — {award.name}</span>
+                      ))}
+                      {entry.advanced === true && (
+                        <span class="text-green font-semibold"> — Advanced to Sectionals</span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </div>
             </div>
-          </div>
-          <div class="flex items-start gap-4 p-4 bg-white/10 rounded-xl border-l-4 border-electric">
-            <div class="text-electric font-bold text-lg whitespace-nowrap">Aug 11</div>
-            <div class="text-white/90">
-              <span class="font-semibold">LEGO Build & Sort</span> — Optional volunteer event at 4pm
-            </div>
-          </div>
-          <div class="flex items-start gap-4 p-4 bg-white/10 rounded-xl border-l-4 border-electric">
-            <div class="text-electric font-bold text-lg whitespace-nowrap">Aug 17-20</div>
-            <div class="text-white/90">
-              <span class="font-semibold">Summer Kickoff</span> at the Boys & Girls Club on Leavitt (highly recommended!)
-            </div>
-          </div>
-          <div class="flex items-start gap-4 p-4 bg-white/10 rounded-xl border-l-4 border-electric">
-            <div class="text-electric font-bold text-lg whitespace-nowrap">Aug 27</div>
-            <div class="text-white/90">
-              <span class="font-semibold">Coaches Meeting</span> — 7:15pm, for returning and new volunteers
-            </div>
-          </div>
-          <div class="flex items-start gap-4 p-4 bg-white/10 rounded-xl border-l-4 border-electric">
-            <div class="text-electric font-bold text-lg whitespace-nowrap">Week of Aug 31</div>
-            <div class="text-white/90">
-              <span class="font-semibold">Practice Starts</span> — Exact schedule TBD
-            </div>
-          </div>
-          <div class="flex items-start gap-4 p-4 bg-white/5 rounded-xl border-l-4 border-white/40">
-            <div class="text-white/60 font-bold text-lg whitespace-nowrap">Dec 2026</div>
-            <div class="text-white/70">
-              <span class="font-semibold">Qualifier Tournament</span> (estimated)
-            </div>
-          </div>
-          <div class="flex items-start gap-4 p-4 bg-white/5 rounded-xl border-l-4 border-white/40">
-            <div class="text-white/60 font-bold text-lg whitespace-nowrap">Jan 2027</div>
-            <div class="text-white/70">
-              <span class="font-semibold">Sectionals</span> (estimated)
-            </div>
-          </div>
-          <div class="flex items-start gap-4 p-4 bg-white/5 rounded-xl border-l-4 border-white/40">
-            <div class="text-white/60 font-bold text-lg whitespace-nowrap">Feb 2027</div>
-            <div class="text-white/70">
-              <span class="font-semibold">State Tournament</span> (estimated)
-            </div>
-          </div>
+          ))}
+        </div>
+        <div class="text-center mt-6 animate-on-scroll">
+          <p class="text-white/60 text-sm">
+            Sectionals dates will be posted here once they are announced.
+          </p>
+          <a
+            href="https://calendar.google.com/calendar/u/0?cid=ZWYzOWE2NmI3YjgwNGMzNmMyODI4YzljZGYwZWUyODY3ODJjN2RkZTJkOWQ4M2ZjNWY2ZjMxZjEyNzg4YmRkY0Bncm91cC5jYWxlbmRhci5nb29nbGUuY29t"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="inline-flex items-center gap-2 mt-4 text-white/80 hover:text-white text-sm font-semibold underline hover:no-underline transition-colors"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+            </svg>
+            Subscribe to our calendar
+          </a>
         </div>
       </div>
+      )}
     </div>
   </section>
 
@@ -187,26 +212,6 @@ const photos = allMedia.filter(m => m.type === 'photo');
     </section>
   )}
 
-  <!-- Final CTA -->
-  <section class="py-16 sm:py-24 bg-gradient-to-br from-electric to-electric-dark">
-    <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center animate-on-scroll">
-      <h2 class="text-3xl sm:text-4xl font-bold text-white mb-4">
-        Sign-Ups Are Closed
-      </h2>
-      <p class="text-lg text-white/80 mb-8 max-w-2xl mx-auto">
-        Sign-ups for the fall 2026 BIOGLOW season are now closed and teams have been placed. Watch this space for next season's sign-up.
-      </p>
-      <a
-        href="/teams/"
-        class="inline-flex items-center gap-2 bg-white text-electric font-semibold px-8 py-4 rounded-xl text-lg transition-all hover:scale-105 shadow-lg"
-      >
-        See This Year's Teams
-        <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
-        </svg>
-      </a>
-    </div>
-  </section>
 </BaseLayout>
 
 <script>

@@ -1,11 +1,17 @@
 ---
 name: "Wild Wires"
+number: 71011
 slug: "wild-wires"
 season: "bioglow"
 order: 4
 seasonYear: "2026-27"
 color: "#64748B"
-coaches: []
+tournaments:
+  - event: "Qualifier"
+    date: "2026-12-12"
+    venue: "Taft Freshman Campus"
+coaches:
+  - "Paul Baker"
+  - "Colleen Lavin"
+previousTeam: "unearthed/indiana-drones"
 ---
-
-Team details for the BIOGLOW season are coming soon.

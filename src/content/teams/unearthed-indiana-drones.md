@@ -23,7 +23,9 @@ coaches:
 members:
   - name: "Team Member"
     reflection: ""
-nextTeam: "bioglow/biobeez"
+nextTeam:
+  - "bioglow/biobeez"
+  - "bioglow/wild-wires"
 ---
 
 ## Our Season
